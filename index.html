@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🎰 TG NFT Казік</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+body{margin:0;font-family:Arial, sans-serif;background:#0b0b10;color:#fff;text-align:center;overflow-x:hidden}
+header{background:#111;padding:15px 10px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}
+header button{background:linear-gradient(90deg,#ffb400,#ff007a);border:none;color:#fff;padding:8px 12px;border-radius:10px;cursor:pointer}
+section{display:none;padding:20px}
+section.active{display:block}
+nav{position:fixed;bottom:0;left:0;width:100%;background:#111;display:flex;justify-content:space-around;padding:10px 0}
+nav button{background:none;border:none;color:#888;font-size:16px}
+nav button.active{color:#ffb400}
+.card{background:#1a1b24;margin:15px auto;padding:15px;border-radius:14px;max-width:400px;}
+button.main{background:linear-gradient(90deg,#ffb400,#ff007a);border:none;color:#fff;padding:12px 22px;border-radius:12px;font-weight:bold;cursor:pointer;margin-top:10px}
+#wheel{display:flex;overflow:hidden;width:300px;margin:15px auto;border:2px solid #444;border-radius:15px}
+.wheel-item{flex:0 0 100px;text-align:center;padding:20px;font-size:24px}
+#result{font-size:22px;margin-top:10px;min-height:30px}
+</style>
+</head>
+<body>
+
+<header>
+ <div>⭐ Баланс: <span id="balance">0</span></div>
+ <button onclick="addStars()">➕ Поповнити</button>
+</header>
+
+<!-- Головна вкладка: кейси -->
+<section id="cases" class="active">
+ <h2>🎁 Кейси</h2>
+ <div id="caseList"></div>
+</section>
+
+<!-- Сторінка конкретного кейсу -->
+<section id="casePage">
+ <div class="card">
+   <h2 id="caseName"></h2>
+   <p>Ціна: <span id="casePrice"></span> ⭐</p>
+   <p>Може випасти:</p>
+   <ul id="dropList" style="text-align:left;margin-left:60px"></ul>
+   <div id="wheel"></div>
+   <button class="main" onclick="spinCase()">🎲 Відкрити</button>
+   <div id="result"></div>
+   <button class="main" style="background:#333" onclick="backToCases()">⬅️ Назад</button>
+ </div>
+</section>
+
+<!-- Профіль -->
+<section id="profile"><h2>👤 Профіль</h2><div id="profileData"></div></section>
+
+<!-- Бонус -->
+<section id="bonus"><h2>💫 Бонус</h2><button class="main" onclick="getBonus()">Отримати бонус</button><div id="bonusText"></div></section>
+
+<!-- Промокоди -->
+<section id="promo"><h2>🎟️ Промокод</h2><input id="code" placeholder="Введи код"><br><button class="main" onclick="usePromo()">Активувати</button><div id="promoText"></div></section>
+
+<!-- Апгрейди -->
+<section id="upgrade"><h2>⚙️ Апгрейди</h2><p>Скоро...</p></section>
+
+<nav>
+ <button class="active" onclick="show('cases')">🎁 Кейси</button>
+ <button onclick="show('profile')">👤 Профіль</button>
+ <button onclick="show('bonus')">💫 Бонус</button>
+ <button onclick="show('promo')">🎟️ Промо</button>
+ <button onclick="show('upgrade')">⚙️ Апгрейд</button>
+</nav>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+const server="http://127.0.0.1:8080"; // 🔧 заміни на свою адресу
+let userId=tg.initDataUnsafe?.user?.id || 1;
+let userProfile={}, currentCase=null;
+
+// --- API запит ---
+async function api(path,data){return fetch(server+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}).then(r=>r.json());}
+
+// --- Оновлення профілю ---
+async function loadProfile(){
+ const p=await api("/api/get_profile",{user_id:userId});
+ userProfile=p;
+ document.getElementById("balance").textContent=p.stars;
+ document.getElementById("profileData").innerHTML=`<p>⭐ Баланс: ${p.stars}</p><p>🎒 Предмети: ${p.items.join(", ")||"порожньо"}</p>`;
+}
+
+// --- Поповнення ---
+async function addStars(){
+ await api("/api/add_stars",{user_id:userId,amount:5});
+ alert("💳 +5⭐ поповнено!");
+ loadProfile();
+}
+
+// --- Бонус ---
+async function getBonus(){
+ const res=await api("/api/get_bonus",{user_id:userId});
+ document.getElementById("bonusText").textContent=res.ok?`🎉 +1⭐ (тепер ${res.new_balance})`:"⏳ Уже сьогодні отримано!";
+ loadProfile();
+}
+
+// --- Промокоди ---
+async function usePromo(){
+ const code=document.getElementById("code").value.trim().toLowerCase();
+ if(code==="startbonus"){await api("/api/add_stars",{user_id:userId,amount:5});document.getElementById("promoText").textContent="✅ +5⭐ за промокод!";}
+ else document.getElementById("promoText").textContent="❌ Невірний промокод!";
+ loadProfile();
+}
+
+// --- Відображення кейсів ---
+const cases=[
+ {name:"Silver Box",price:2,drops:[["NFT 🐒",40],["NFT 💎",30],["NFT ⚡",20],["NFT 👑",10]]},
+ {name:"Gold Box",price:5,drops:[["NFT 💎",40],["NFT 🦄",30],["NFT 👑",20],["🎁 Telegram Gift",10]]},
+ {name:"Epic Box",price:8,drops:[["NFT 💎",25],["NFT 👑",25],["🔥 Legend",50]]},
+ {name:"TG Box",price:3,drops:[["🎁 Telegram Gift",60],["NFT 🐒",30],["NFT 💎",10]]},
+ {name:"Mini Box",price:1,drops:[["⭐",80],["NFT 🐒",15],["NFT 💎",5]]},
+ {name:"Big Box",price:4,drops:[["NFT 🦄",50],["NFT 👑",30],["NFT ⚡",20]]},
+ {name:"VIP Box",price:10,drops:[["NFT 👑",50],["🔥 Legend",30],["🎁 Telegram Gift",20]]},
+ {name:"Secret Box",price:6,drops:[["NFT 💎",50],["NFT 🦄",30],["🔥 Legend",20]]}
+];
+
+document.getElementById("caseList").innerHTML=cases.map((c,i)=>
+ `<div class='card'><h3>${c.name}</h3><p>Ціна: ${c.price}⭐</p><button class='main' onclick='openCasePage(${i})'>Переглянути</button></div>`).join("");
+
+// --- Показ конкретного кейсу ---
+function openCasePage(i){
+ currentCase=cases[i];
+ document.getElementById("caseName").textContent=currentCase.name;
+ document.getElementById("casePrice").textContent=currentCase.price;
+ document.getElementById("dropList").innerHTML=currentCase.drops.map(d=>`<li>${d[0]} — ${d[1]}%</li>`).join("");
+ document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+ document.getElementById("casePage").classList.add("active");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ renderWheel();
+}
+
+// --- Рулетка ---
+function renderWheel(){
+ const wheel=document.getElementById("wheel");
+ wheel.innerHTML="";
+ let items=[];
+ for(let i=0;i<10;i++){
+   const rand=currentCase.drops[Math.floor(Math.random()*currentCase.drops.length)][0];
+   items.push(rand);
+   const div=document.createElement("div");
+   div.className="wheel-item";
+   div.textContent=rand;
+   wheel.appendChild(div);
+ }
+}
+
+async function spinCase(){
+ const ok=await api("/api/spend_stars",{user_id:userId,amount:currentCase.price});
+ if(!ok.ok){alert("❌ Недостатньо ⭐");return;}
+ const wheel=document.getElementById("wheel");
+ wheel.style.transition="transform 3s ease-out";
+ const randDeg=-(Math.random()*1000+2000);
+ wheel.style.transform=`translateX(${randDeg}px)`;
+ setTimeout(async()=>{
+   const win=currentCase.drops[Math.floor(Math.random()*currentCase.drops.length)][0];
+   document.getElementById("result").textContent=`🎉 Випало: ${win}`;
+   await api("/api/add_item",{user_id:userId,item:win});
+   loadProfile();
+   wheel.style.transition="none";
+   wheel.style.transform="translateX(0)";
+   renderWheel();
+ },3100);
+}
+
+function backToCases(){
+ show('cases');
+}
+
+function show(id){
+ document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+ event.target.classList.add("active");
+}
+loadProfile();
+</script>
+</body>
+</html>
